@@ -116,6 +116,7 @@
 
         .btn-audit { background: var(--accent-blue); }
         .btn-history { background: var(--primary-orange); }
+        .btn-reset { background: var(--danger-red); }
 
         .notif-panel { 
             background: #fee2e2; 
@@ -222,6 +223,66 @@
             padding: 8px; border-radius: 8px; transition: 0.2s; color: var(--text-main);
         }
         .btn-action:hover { background: var(--bg-dark); color: white; }
+
+        /* MODAL PERSONALIZADO PARA REINICIO */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+        .modal-box {
+            background: var(--bg-card);
+            color: var(--text-main);
+            padding: 25px;
+            border-radius: 16px;
+            max-width: 380px;
+            width: 100%;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+            border-top: 6px solid var(--danger-red);
+        }
+        .modal-title {
+            margin: 0 0 10px 0;
+            font-size: 18px;
+            font-weight: 800;
+        }
+        .modal-desc {
+            font-size: 13px;
+            color: var(--secondary-text);
+            margin-bottom: 15px;
+        }
+        .modal-error {
+            color: var(--danger-red);
+            font-size: 12px;
+            font-weight: bold;
+            margin-top: 8px;
+            display: none;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            justify-content: flex-end;
+        }
+        .toast-msg {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--bg-dark);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 10px;
+            border-left: 5px solid var(--success-green);
+            font-weight: bold;
+            font-size: 13px;
+            display: none;
+            z-index: 1100;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
     </style>
 </head>
 <body class="dark-mode">
@@ -244,6 +305,8 @@
         <button class="btn-tool btn-history" onclick="generarPaginaReporte()">📋 REPORTES</button>
         <button onclick="guardarEnNube()" class="btn-tool" style="background:var(--success-green);">☁️ GUARDAR</button>
         <button onclick="cargarDeNube()" class="btn-tool" style="background:#6d28d9;">🔄 ACTUALIZAR</button>
+        <!-- NUEVO BOTÓN DE REINICIO GENERAL -->
+        <button class="btn-tool btn-reset" onclick="abrirModalReiniciar()">🧹 REINICIAR</button>
     </div>
 
     <!-- PANEL DE NOTIFICACIONES -->
@@ -286,14 +349,69 @@
     </table>
 </div>
 
+<!-- MODAL DE REINICIO GENERAL -->
+<div id="modalReiniciar" class="modal-overlay">
+    <div class="modal-box">
+        <h3 class="modal-title">⚠️ Reinicio General</h3>
+        <p class="modal-desc">Esta acción borrará todos los préstamos de la pantalla y dejará el saldo en caja en $0.00. Ingresa la contraseña para confirmar:</p>
+        <input type="password" id="claveReinicio" placeholder="Contraseña" onkeyup="if(event.key==='Enter') confirmarReinicio()">
+        <div id="errorReinicio" class="modal-error">❌ Contraseña incorrecta.</div>
+        <div class="modal-actions">
+            <button onclick="cerrarModalReiniciar()" style="background:var(--secondary-text);">Cancelar</button>
+            <button onclick="confirmarReinicio()" style="background:var(--danger-red);">Confirmar Reinicio</button>
+        </div>
+    </div>
+</div>
+
+<!-- MENSAJE FLOTANTE -->
+<div id="toastMsg" class="toast-msg"></div>
+
 <script>
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbygxcelqlUOJBIWQlBsdIQ29Dg-O857xEgGYhHk_NYzcikTefoSEp4VRGlhtVO245RodQ/exec"; 
     const CONTRASENA_ADMIN = "Suki24"; 
+    const CONTRASENA_REINICIO = "160101";
 
     let capitalTotal = 0;
     let prestamos = [];
     let editandoID = null;
     let mesesColapsados = {};
+
+    function mostrarToast(texto) {
+        const toast = document.getElementById('toastMsg');
+        toast.innerText = texto;
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.display = 'none'; }, 3000);
+    }
+
+    // --- FUNCIONES DE REINICIO GENERAL ---
+    function abrirModalReiniciar() {
+        document.getElementById('claveReinicio').value = '';
+        document.getElementById('errorReinicio').style.display = 'none';
+        document.getElementById('modalReiniciar').style.display = 'flex';
+        document.getElementById('claveReinicio').focus();
+    }
+
+    function cerrarModalReiniciar() {
+        document.getElementById('modalReiniciar').style.display = 'none';
+    }
+
+    async function confirmarReinicio() {
+        const clave = document.getElementById('claveReinicio').value;
+        if (clave === CONTRASENA_REINICIO) {
+            prestamos = [];
+            capitalTotal = 0;
+            editandoID = null;
+            mesesColapsados = {};
+            document.getElementById('busqueda').value = '';
+            document.getElementById('btnRegistrar').innerText = "Registrar";
+            actualizarUI();
+            cerrarModalReiniciar();
+            await guardarEnNube();
+            mostrarToast("✅ Sistema reiniciado y guardado en la nube.");
+        } else {
+            document.getElementById('errorReinicio').style.display = 'block';
+        }
+    }
 
     // --- FUNCIÓN DE CAMBIO DE TEMA ACTUALIZADA ---
     function toggleTheme() {
@@ -361,7 +479,7 @@
             <td><div style="display:flex; gap:5px;">
                 <button class="btn-action" onclick="prepararEdicion(${p.id})">✏️</button>
                 <button class="btn-action" onclick="enviarRecordatorio(${p.id})">📞</button>
-                <button class="btn-action" onclick="navigator.clipboard.writeText('${link}').then(()=>alert('Copiado'))">🔗</button>
+                <button class="btn-action" onclick="navigator.clipboard.writeText('${link}').then(()=>mostrarToast('🔗 Link copiado'))">🔗</button>
                 <button class="btn-action" onclick="menuEliminar(${p.id})">🗑️</button>
             </div></td>`;
             tbody.appendChild(tr);
@@ -462,7 +580,7 @@
             p.pagos.forEach(pag => { if(pag.estado === 1) util += (pag.tipo === 'extra' ? 5 : (pag.valor - capC)); });
         });
         capitalTotal = base - calle + util; actualizarUI();
-        alert(`Auditoría:\nSaldo real proyectado: $${capitalTotal.toFixed(2)}`);
+        mostrarToast(`📊 Saldo proyectado: $${capitalTotal.toFixed(2)}`);
     }
 
     function generarPaginaReporte() {
@@ -503,8 +621,8 @@
     function agregarMulta(pId) { if (prompt("Clave multa ($5):") === CONTRASENA_ADMIN) { const p = prestamos.find(x => x.id === pId); p.pagos.push({ tipo: 'extra', estado: 0, valor: 5 }); p.totalCobrar += 5; actualizarUI(); } }
     function menuEliminar(id) { const opc = prompt("1. Borrar Última Multa\n2. Borrar Préstamo Completo"); if (opc === "1" && prompt("Clave:") === CONTRASENA_ADMIN) { const p = prestamos.find(x => x.id === id); const idx = [...p.pagos].reverse().findIndex(pag => pag.tipo === 'extra'); if (idx !== -1) { const rIdx = p.pagos.length - 1 - idx; if (p.pagos[rIdx].estado === 1) capitalTotal -= 5; p.totalCobrar -= 5; p.pagos.splice(rIdx, 1); actualizarUI(); } } else if (opc === "2" && prompt("Clave:") === CONTRASENA_ADMIN) { const p = prestamos.find(x => x.id === id); capitalTotal += p.montoOriginal; prestamos = prestamos.filter(x => x.id !== id); actualizarUI(); } }
     function actualizarUI() { document.getElementById('capitalGlobal').value = capitalTotal.toFixed(2); prestamos.sort((a, b) => new Date(a.fechaInicio + "T00:00:00") - new Date(b.fechaInicio + "T00:00:00")); renderizarTabla(); calcularGanancias(); generarNotificaciones(); if(!editandoID) ["nombre", "celular", "monto", "porcentaje", "semanas", "fechaInicio"].forEach(id => { const el = document.getElementById(id); if(el) el.value = ""; }); }
-    async function guardarEnNube() { if (!confirm("¿Guardar?")) return; try { await fetch(WEB_APP_URL, { method: "POST", mode: "no-cors", body: JSON.stringify({ capital: capitalTotal, prestamos: prestamos }) }); alert("✅ Guardado."); } catch (e) { alert("❌ Error."); } }
-    async function cargarDeNube(silencioso = false) { try { const response = await fetch(WEB_APP_URL); const data = await response.json(); if (data) { prestamos = data.prestamos || []; capitalTotal = parseFloat(data.capital) || 0; actualizarUI(); if(!silencioso) alert("✅ Sincronizado."); } } catch (e) { if(!silencioso) alert("❌ Error."); } }
+    async function guardarEnNube() { try { await fetch(WEB_APP_URL, { method: "POST", mode: "no-cors", body: JSON.stringify({ capital: capitalTotal, prestamos: prestamos }) }); mostrarToast("✅ Guardado en la nube."); } catch (e) { mostrarToast("❌ Error al guardar."); } }
+    async function cargarDeNube(silencioso = false) { try { const response = await fetch(WEB_APP_URL); const data = await response.json(); if (data) { prestamos = data.prestamos || []; capitalTotal = parseFloat(data.capital) || 0; actualizarUI(); if(!silencioso) mostrarToast("✅ Sincronizado."); } } catch (e) { if(!silencioso) mostrarToast("❌ Error al cargar."); } }
 
     window.onload = () => cargarDeNube(true);
 </script>
