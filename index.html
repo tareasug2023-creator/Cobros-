@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>  - Gold Edition</title>
+    <title>Prestamos CC - Gold Edition</title>
     <style>
         /* VARIABLES DE COLOR DUALES */
         :root { 
@@ -117,30 +117,6 @@
         .btn-audit { background: var(--accent-blue); }
         .btn-history { background: var(--primary-orange); }
         .btn-reset { background: var(--danger-red); }
-        .btn-backup { background: #0f766e; }
-
-        .filter-bar {
-            display: flex;
-            gap: 8px;
-            margin-bottom: 15px;
-            flex-wrap: wrap;
-        }
-        .filter-btn {
-            padding: 8px 14px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: bold;
-            background: var(--bg-input);
-            color: var(--text-main);
-            border: 1px solid var(--border-color);
-            cursor: pointer;
-            transition: 0.2s;
-        }
-        .filter-btn.active {
-            background: var(--primary-orange);
-            color: white;
-            border-color: var(--primary-orange);
-        }
 
         .notif-panel { 
             background: #fee2e2; 
@@ -329,9 +305,6 @@
         <button class="btn-tool btn-history" onclick="generarPaginaReporte()">📋 REPORTES</button>
         <button onclick="guardarEnNube()" class="btn-tool" style="background:var(--success-green);">☁️ GUARDAR</button>
         <button onclick="cargarDeNube()" class="btn-tool" style="background:#6d28d9;">🔄 ACTUALIZAR</button>
-        <button class="btn-tool btn-backup" onclick="exportarRespaldo()">💾 EXPORTAR</button>
-        <button class="btn-tool btn-backup" onclick="document.getElementById('importFile').click()">📂 IMPORTAR</button>
-        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importarRespaldo(event)">
         <!-- NUEVO BOTÓN DE REINICIO GENERAL -->
         <button class="btn-tool btn-reset" onclick="abrirModalReiniciar()">🧹 REINICIAR</button>
     </div>
@@ -343,13 +316,6 @@
     </div>
 
     <input type="text" id="busqueda" class="search-input" placeholder="🔍 Buscar cliente por nombre..." onkeyup="renderizarTabla()">
-
-    <div class="filter-bar">
-        <button class="filter-btn active" onclick="setFiltro('todos', this)">📋 Todos</button>
-        <button class="filter-btn" onclick="setFiltro('atrasados', this)">⚠️ Atrasados</button>
-        <button class="filter-btn" onclick="setFiltro('pendientes', this)">⏳ Pendientes</button>
-        <button class="filter-btn" onclick="setFiltro('finalizados', this)">✅ Finalizados</button>
-    </div>
 
     <div class="stats-grid">
         <div class="stat-card"><h4>Interés Cobrado Total</h4><p id="gananciaTotal">$ 0.00</p></div>
@@ -397,22 +363,6 @@
     </div>
 </div>
 
-<!-- MODAL GENÉRICO PARA ACCIONES (CLAVE / AJUSTE / ELIMINAR) -->
-<div id="modalAccion" class="modal-overlay">
-    <div class="modal-box" style="border-top-color: var(--primary-orange);">
-        <h3 id="modalAccionTitulo" class="modal-title"></h3>
-        <p id="modalAccionDesc" class="modal-desc"></p>
-        <select id="modalAccionSelect" style="display:none; margin-bottom:10px;"></select>
-        <input type="password" id="modalAccionClave" placeholder="Contraseña de administrador" style="margin-bottom:10px;" onkeyup="if(event.key==='Enter') confirmarModalAccion()">
-        <input type="text" id="modalAccionValor" placeholder="Valor" style="display:none;" onkeyup="if(event.key==='Enter') confirmarModalAccion()">
-        <div id="modalAccionError" class="modal-error">❌ Datos o contraseña incorrectos.</div>
-        <div class="modal-actions">
-            <button onclick="cerrarModalAccion()" style="background:var(--secondary-text);">Cancelar</button>
-            <button onclick="confirmarModalAccion()" style="background:var(--primary-orange);">Confirmar</button>
-        </div>
-    </div>
-</div>
-
 <!-- MENSAJE FLOTANTE -->
 <div id="toastMsg" class="toast-msg"></div>
 
@@ -422,146 +372,59 @@
     const CONTRASENA_REINICIO = "160101";
 
     let capitalTotal = 0;
-    let capitalBase = 1000.00;
     let prestamos = [];
     let editandoID = null;
     let mesesColapsados = {};
-    let filtroEstado = 'todos';
-    let accionActualCallback = null;
 
-    function setFiltro(estado, btn) {
-        filtroEstado = estado;
-        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-        if (btn) btn.classList.add('active');
+    function mostrarToast(texto) {
+        const toast = document.getElementById('toastMsg');
+        toast.innerText = texto;
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.display = 'none'; }, 3000);
+    }
+
+    // --- FUNCIONES DE REINICIO GENERAL ---
+    function abrirModalReiniciar() {
+        document.getElementById('claveReinicio').value = '';
+        document.getElementById('errorReinicio').style.display = 'none';
+        document.getElementById('modalReiniciar').style.display = 'flex';
+        document.getElementById('claveReinicio').focus();
+    }
+
+    function cerrarModalReiniciar() {
+        document.getElementById('modalReiniciar').style.display = 'none';
+    }
+
+    async function confirmarReinicio() {
+        const clave = document.getElementById('claveReinicio').value;
+        if (clave === CONTRASENA_REINICIO) {
+            prestamos = [];
+            capitalTotal = 0;
+            editandoID = null;
+            mesesColapsados = {};
+            document.getElementById('busqueda').value = '';
+            document.getElementById('btnRegistrar').innerText = "Registrar";
+            actualizarUI();
+            cerrarModalReiniciar();
+            await guardarEnNube();
+            mostrarToast("✅ Sistema reiniciado y guardado en la nube.");
+        } else {
+            document.getElementById('errorReinicio').style.display = 'block';
+        }
+    }
+
+    // --- FUNCIÓN DE CAMBIO DE TEMA ACTUALIZADA ---
+    function toggleTheme() {
+        const body = document.body;
+        const btn = document.getElementById('themeBtn');
+        body.classList.toggle('dark-mode');
+        
+        if (body.classList.contains('dark-mode')) {
+            btn.innerHTML = '☀️ MODO CLARO';
+        } else {
+            btn.innerHTML = '🌙 MODO OSCURO';
+        }
         renderizarTabla();
-    }
-
-    function obtenerEstadoPrestamo(p) {
-        const hoy = new Date();
-        hoy.setHours(0, 0, 0, 0);
-        let tienePendientes = false;
-        let tieneAtrasados = false;
-        let ultimaFecha = new Date(p.fechaInicio + "T00:00:00");
-
-        p.pagos.forEach((pag, i) => {
-            let fP = new Date(p.fechaInicio + "T00:00:00");
-            if (pag.tipo === 'extra') {
-                ultimaFecha.setDate(ultimaFecha.getDate() + 7);
-                fP = new Date(ultimaFecha);
-            } else {
-                if (p.modalidad === 'quincenal') fP.setDate(fP.getDate() + (i === 0 ? 15 : 30));
-                else fP.setDate(fP.getDate() + ((i + 1) * 7));
-                ultimaFecha = new Date(fP);
-            }
-            fP.setHours(0, 0, 0, 0);
-
-            if (pag.estado !== 1) {
-                tienePendientes = true;
-                if (pag.tipo !== 'extra' && fP.getTime() < hoy.getTime()) {
-                    tieneAtrasados = true;
-                }
-            }
-        });
-
-        if (!tienePendientes) return 'finalizados';
-        if (tieneAtrasados) return 'atrasados';
-        return 'pendientes';
-    }
-
-    function abrirModalAccion({ titulo, desc, pedirValor = false, valorDefault = "", placeholderValor = "", opciones = null, onConfirm }) {
-        document.getElementById('modalAccionTitulo').innerText = titulo;
-        document.getElementById('modalAccionDesc').innerText = desc;
-        const inputClave = document.getElementById('modalAccionClave');
-        const inputValor = document.getElementById('modalAccionValor');
-        const selectEl = document.getElementById('modalAccionSelect');
-        document.getElementById('modalAccionError').style.display = 'none';
-
-        inputClave.value = '';
-        if (pedirValor) {
-            inputValor.style.display = 'block';
-            inputValor.value = valorDefault;
-            inputValor.placeholder = placeholderValor;
-        } else {
-            inputValor.style.display = 'none';
-            inputValor.value = '';
-        }
-
-        if (opciones && opciones.length > 0) {
-            selectEl.style.display = 'block';
-            selectEl.innerHTML = opciones.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
-        } else {
-            selectEl.style.display = 'none';
-            selectEl.innerHTML = '';
-        }
-
-        accionActualCallback = onConfirm;
-        document.getElementById('modalAccion').style.display = 'flex';
-        inputClave.focus();
-    }
-
-    function cerrarModalAccion() {
-        document.getElementById('modalAccion').style.display = 'none';
-        accionActualCallback = null;
-    }
-
-    function confirmarModalAccion() {
-        const clave = document.getElementById('modalAccionClave').value;
-        const valor = document.getElementById('modalAccionValor').value;
-        const opcion = document.getElementById('modalAccionSelect').value;
-
-        if (clave !== CONTRASENA_ADMIN) {
-            document.getElementById('modalAccionError').style.display = 'block';
-            return;
-        }
-        if (accionActualCallback) {
-            const ok = accionActualCallback({ valor, opcion });
-            if (ok === false) {
-                document.getElementById('modalAccionError').style.display = 'block';
-                return;
-            }
-        }
-        cerrarModalAccion();
-    }
-
-    function exportarRespaldo() {
-        const respaldo = {
-            fecha: new Date().toISOString(),
-            capital: capitalTotal,
-            capitalBase: capitalBase,
-            prestamos: prestamos
-        };
-        const blob = new Blob([JSON.stringify(respaldo, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `respaldo_prestamos_${new Date().toISOString().slice(0,10)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        mostrarToast('💾 Respaldo descargado.');
-    }
-
-    function importarRespaldo(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            try {
-                const data = JSON.parse(e.target.result);
-                if (Array.isArray(data.prestamos)) {
-                    prestamos = data.prestamos;
-                    capitalTotal = parseFloat(data.capital) || 0;
-                    capitalBase = data.capitalBase !== undefined ? parseFloat(data.capitalBase) : 1000.00;
-                    actualizarUI();
-                    mostrarToast('📂 Respaldo restaurado correctamente.');
-                } else {
-                    mostrarToast('❌ Archivo de respaldo inválido.');
-                }
-            } catch (err) {
-                mostrarToast('❌ Error al leer el archivo.');
-            }
-            event.target.value = '';
-        };
-        reader.readAsText(file);
     }
 
     function renderizarTabla() {
@@ -571,8 +434,6 @@
         
         prestamos.forEach(p => {
             if (query && !p.nombre.toLowerCase().includes(query)) return;
-            const estadoP = obtenerEstadoPrestamo(p);
-            if (filtroEstado !== 'todos' && estadoP !== filtroEstado) return;
             const fO = new Date(p.fechaInicio + "T00:00:00"), mesId = fO.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
             if (mesId !== uMes) {
                 const trM = document.createElement('tr');
@@ -618,33 +479,11 @@
             <td><div style="display:flex; gap:5px;">
                 <button class="btn-action" onclick="prepararEdicion(${p.id})">✏️</button>
                 <button class="btn-action" onclick="enviarRecordatorio(${p.id})">📞</button>
-                <button class="btn-action" onclick="copiarLink('${link}')">🔗</button>
+                <button class="btn-action" onclick="navigator.clipboard.writeText('${link}').then(()=>mostrarToast('🔗 Link copiado'))">🔗</button>
                 <button class="btn-action" onclick="menuEliminar(${p.id})">🗑️</button>
             </div></td>`;
             tbody.appendChild(tr);
         });
-    }
-
-    function copiarLink(link) {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(link).then(() => mostrarToast('🔗 Link copiado.')).catch(() => mostrarToast('❌ No se pudo copiar.'));
-        } else {
-            const temp = document.createElement('input');
-            temp.value = link;
-            document.body.appendChild(temp);
-            temp.select();
-            document.execCommand('copy');
-            document.body.removeChild(temp);
-            mostrarToast('🔗 Link copiado.');
-        }
-    }
-
-    function toggleTheme() {
-        const body = document.body;
-        const btn = document.getElementById('themeBtn');
-        body.classList.toggle('dark-mode');
-        btn.innerHTML = body.classList.contains('dark-mode') ? '☀️ MODO CLARO' : '🌙 MODO OSCURO';
-        renderizarTabla();
     }
 
     function generarNotificaciones() {
@@ -685,7 +524,6 @@
 
     function enviarRecordatorio(id) {
         const p = prestamos.find(x => x.id === id);
-        if (!p) return;
         const link = `https://tareasug2023-creator.github.io/Cobros-/lector.html?id=${p.id}`;
         let cel = p.celular.replace(/\D/g, ''); if (cel.startsWith('0')) cel = cel.substring(1);
         const hoy = new Date(); hoy.setHours(0,0,0,0);
@@ -731,8 +569,9 @@
         document.getElementById('gananciaMes').innerText = `$ ${mReal.toFixed(2)}`;
     }
 
-    function calcularResumenAuditoria() {
-        let calle = 0, util = 0;
+    function auditoriaBase() {
+        if (prompt("Clave:") !== CONTRASENA_ADMIN) return;
+        const base = 1000.00; let calle = 0, util = 0;
         prestamos.forEach(p => {
             const nC = p.modalidad === 'quincenal' ? 2 : p.numSemanasOriginales;
             const capC = p.montoOriginal / nC;
@@ -740,43 +579,12 @@
             calle += (p.montoOriginal - (pags * capC));
             p.pagos.forEach(pag => { if(pag.estado === 1) util += (pag.tipo === 'extra' ? 5 : (pag.valor - capC)); });
         });
-        return { calle, util };
-    }
-
-    function auditoriaBase() {
-        abrirModalAccion({
-            titulo: '📊 Auditoría de Caja',
-            desc: 'Ingresa la clave de administrador para recalcular el saldo real proyectado.',
-            onConfirm: () => {
-                const { calle, util } = calcularResumenAuditoria();
-                capitalTotal = capitalBase - calle + util;
-                actualizarUI();
-                mostrarToast(`📊 Auditoría lista. Saldo real: $${capitalTotal.toFixed(2)}`);
-            }
-        });
-    }
-
-    function ajustarCapitalConClave() {
-        abrirModalAccion({
-            titulo: '💵 Ajustar Capital en Caja',
-            desc: 'Ingresa la clave y el nuevo saldo real en caja:',
-            pedirValor: true,
-            valorDefault: capitalTotal.toFixed(2),
-            placeholderValor: 'Ej: 1200.00',
-            onConfirm: ({ valor }) => {
-                const nuevoCap = parseFloat(valor);
-                if (isNaN(nuevoCap)) return false;
-                capitalTotal = nuevoCap;
-                const { calle, util } = calcularResumenAuditoria();
-                capitalBase = capitalTotal + calle - util;
-                actualizarUI();
-                mostrarToast(`✅ Capital ajustado a $${capitalTotal.toFixed(2)}`);
-            }
-        });
+        capitalTotal = base - calle + util; actualizarUI();
+        mostrarToast(`📊 Saldo proyectado: $${capitalTotal.toFixed(2)}`);
     }
 
     function generarPaginaReporte() {
-        if (prestamos.length === 0) return mostrarToast('⚠️ No hay préstamos para reportar.');
+        if (prestamos.length === 0) return;
         let reporte = {};
         prestamos.forEach(p => {
             const fO = new Date(p.fechaInicio + "T00:00:00"), mId = fO.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
@@ -797,178 +605,24 @@
 
     function agregarPrestamo() {
         const nom = document.getElementById('nombre').value, mon = parseFloat(document.getElementById('monto').value), por = parseFloat(document.getElementById('porcentaje').value) || 0, mod = document.getElementById('modalidad').value, sem = parseInt(document.getElementById('semanas').value) || 2, fec = document.getElementById('fechaInicio').value, cel = document.getElementById('celular').value.replace(/\D/g, '');
-        if (!nom || isNaN(mon) || !fec) return mostrarToast('⚠️ Completa nombre, monto y fecha.');
+        if (!nom || isNaN(mon) || !fec) return;
         const total = mon + (mon * (por / 100)), nC = (mod === 'quincenal') ? 2 : sem;
         prestamos.push({ id: Date.now(), nombre: nom, celular: cel, totalCobrar: total, valorCuotaOriginal: total/nC, montoOriginal: mon, numSemanasOriginales: sem, fechaInicio: fec, modalidad: mod, porcentajeOriginal: por, pagos: Array.from({length: nC}, () => ({ tipo: 'normal', estado: 0, valor: total/nC })) });
         capitalTotal -= mon; actualizarUI();
-        mostrarToast('✅ Préstamo registrado.');
     }
 
     function procesarPrestamo() { if (editandoID) finalizarEdicion(); else agregarPrestamo(); }
     function toggleMes(m) { mesesColapsados[m] = !mesesColapsados[m]; renderizarTabla(); }
     function cambiarModalidad() { document.getElementById('semanas').style.display = (document.getElementById('modalidad').value === 'quincenal') ? 'none' : 'block'; }
+    function ajustarCapitalConClave() { if (prompt("Clave:") === CONTRASENA_ADMIN) { const n = prompt("Manual:", capitalTotal.toFixed(2)); if (n) { capitalTotal = parseFloat(n); actualizarUI(); } } }
     function autoRellenar() { if (editandoID) return; const bus = document.getElementById('nombre').value.toLowerCase().trim(); if (bus.length < 2) return; const c = prestamos.find(p => p.nombre.toLowerCase().includes(bus)); if (c) { document.getElementById('celular').value = c.celular || ""; document.getElementById('monto').value = c.montoOriginal || ""; document.getElementById('porcentaje').value = c.porcentajeOriginal || 0; } }
-
-    function prepararEdicion(id) {
-        abrirModalAccion({
-            titulo: '✏️ Editar Préstamo',
-            desc: 'Ingresa la clave de administrador para editar este préstamo:',
-            onConfirm: () => {
-                const p = prestamos.find(x => x.id === id);
-                if (!p) return;
-                editandoID = id;
-                document.getElementById('nombre').value = p.nombre;
-                document.getElementById('celular').value = p.celular;
-                document.getElementById('monto').value = p.montoOriginal;
-                document.getElementById('porcentaje').value = p.porcentajeOriginal;
-                document.getElementById('modalidad').value = p.modalidad;
-                document.getElementById('semanas').value = p.numSemanasOriginales;
-                document.getElementById('fechaInicio').value = p.fechaInicio;
-                document.getElementById('btnRegistrar').innerText = "Guardar Cambios";
-                cambiarModalidad();
-                window.scrollTo({top: 0, behavior: 'smooth'});
-            }
-        });
-    }
-
-    function finalizarEdicion() {
-        const p = prestamos.find(x => x.id === editandoID), monN = parseFloat(document.getElementById('monto').value);
-        capitalTotal += (p.montoOriginal - monN);
-        p.nombre = document.getElementById('nombre').value;
-        p.celular = document.getElementById('celular').value.replace(/\D/g, '');
-        p.montoOriginal = monN;
-        p.porcentajeOriginal = parseFloat(document.getElementById('porcentaje').value) || 0;
-        p.modalidad = document.getElementById('modalidad').value;
-        p.numSemanasOriginales = parseInt(document.getElementById('semanas').value) || 2;
-        p.fechaInicio = document.getElementById('fechaInicio').value;
-        const nT = p.montoOriginal + (p.montoOriginal * (p.porcentajeOriginal / 100)), nC = (p.modalidad === 'quincenal') ? 2 : p.numSemanasOriginales;
-        p.totalCobrar = nT; p.valorCuotaOriginal = nT / nC;
-        p.pagos = Array.from({length: nC}, () => ({ tipo: 'normal', estado: 0, valor: nT / nC }));
-        editandoID = null; document.getElementById('btnRegistrar').innerText = "Registrar";
-        actualizarUI();
-        mostrarToast('✅ Cambios guardados.');
-    }
-
-    function agregarMulta(pId) {
-        abrirModalAccion({
-            titulo: '❗ Agregar Multa ($5.00)',
-            desc: 'Ingresa la clave de administrador para añadir una multa de $5.00:',
-            onConfirm: () => {
-                const p = prestamos.find(x => x.id === pId);
-                if (!p) return;
-                p.pagos.push({ tipo: 'extra', estado: 0, valor: 5 });
-                p.totalCobrar += 5;
-                actualizarUI();
-                mostrarToast('❗ Multa de $5 agregada.');
-            }
-        });
-    }
-
-    function menuEliminar(id) {
-        abrirModalAccion({
-            titulo: '🗑️ Eliminar',
-            desc: 'Selecciona qué deseas eliminar e ingresa la clave de administrador:',
-            opciones: [
-                { value: '1', label: 'Borrar Última Multa' },
-                { value: '2', label: 'Borrar Préstamo Completo' }
-            ],
-            onConfirm: ({ opcion }) => {
-                const p = prestamos.find(x => x.id === id);
-                if (!p) return;
-                if (opcion === '1') {
-                    const idx = [...p.pagos].reverse().findIndex(pag => pag.tipo === 'extra');
-                    if (idx !== -1) {
-                        const rIdx = p.pagos.length - 1 - idx;
-                        if (p.pagos[rIdx].estado === 1) capitalTotal -= 5;
-                        p.totalCobrar -= 5;
-                        p.pagos.splice(rIdx, 1);
-                        actualizarUI();
-                        mostrarToast('🗑️ Última multa eliminada.');
-                    } else {
-                        mostrarToast('⚠️ Este préstamo no tiene multas.');
-                    }
-                } else if (opcion === '2') {
-                    capitalTotal += p.montoOriginal;
-                    prestamos = prestamos.filter(x => x.id !== id);
-                    actualizarUI();
-                    mostrarToast('🗑️ Préstamo eliminado.');
-                }
-            }
-        });
-    }
-
-    function abrirModalReiniciar() {
-        document.getElementById('claveReinicio').value = '';
-        document.getElementById('errorReinicio').style.display = 'none';
-        document.getElementById('modalReiniciar').style.display = 'flex';
-        document.getElementById('claveReinicio').focus();
-    }
-
-    function cerrarModalReiniciar() {
-        document.getElementById('modalReiniciar').style.display = 'none';
-    }
-
-    async function confirmarReinicio() {
-        const clave = document.getElementById('claveReinicio').value;
-        if (clave !== CONTRASENA_REINICIO) {
-            document.getElementById('errorReinicio').style.display = 'block';
-            return;
-        }
-        prestamos = [];
-        capitalTotal = 0;
-        capitalBase = 0;
-        editandoID = null;
-        document.getElementById('btnRegistrar').innerText = "Registrar";
-        actualizarUI();
-        cerrarModalReiniciar();
-        await guardarEnNube(true);
-        mostrarToast('🧹 Sistema reiniciado y guardado en la nube.');
-    }
-
-    function mostrarToast(msg) {
-        const toast = document.getElementById('toastMsg');
-        toast.innerText = msg;
-        toast.style.display = 'block';
-        setTimeout(() => { toast.style.display = 'none'; }, 3000);
-    }
-
-    function actualizarUI() {
-        document.getElementById('capitalGlobal').value = capitalTotal.toFixed(2);
-        prestamos.sort((a, b) => new Date(a.fechaInicio + "T00:00:00") - new Date(b.fechaInicio + "T00:00:00"));
-        renderizarTabla();
-        calcularGanancias();
-        generarNotificaciones();
-        if(!editandoID) ["nombre", "celular", "monto", "porcentaje", "semanas", "fechaInicio"].forEach(id => { const el = document.getElementById(id); if(el) el.value = ""; });
-    }
-
-    async function guardarEnNube(silencioso = false) {
-        try {
-            await fetch(WEB_APP_URL, {
-                method: "POST",
-                mode: "no-cors",
-                body: JSON.stringify({ capital: capitalTotal, capitalBase: capitalBase, prestamos: prestamos })
-            });
-            if (!silencioso) mostrarToast('✅ Guardado en la nube.');
-        } catch (e) {
-            if (!silencioso) mostrarToast('❌ Error al guardar en la nube.');
-        }
-    }
-
-    async function cargarDeNube(silencioso = false) {
-        try {
-            const response = await fetch(WEB_APP_URL);
-            const data = await response.json();
-            if (data) {
-                prestamos = data.prestamos || [];
-                capitalTotal = parseFloat(data.capital) || 0;
-                if (data.capitalBase !== undefined) capitalBase = parseFloat(data.capitalBase) || 0;
-                actualizarUI();
-                if(!silencioso) mostrarToast('✅ Sincronizado.');
-            }
-        } catch (e) {
-            if(!silencioso) mostrarToast('❌ Error al sincronizar.');
-        }
-    }
+    function prepararEdicion(id) { if (prompt("Clave:") !== CONTRASENA_ADMIN) return; const p = prestamos.find(x => x.id === id); editandoID = id; document.getElementById('nombre').value = p.nombre; document.getElementById('celular').value = p.celular; document.getElementById('monto').value = p.montoOriginal; document.getElementById('porcentaje').value = p.porcentajeOriginal; document.getElementById('modalidad').value = p.modalidad; document.getElementById('semanas').value = p.numSemanasOriginales; document.getElementById('fechaInicio').value = p.fechaInicio; document.getElementById('btnRegistrar').innerText = "Guardar Cambios"; cambiarModalidad(); window.scrollTo({top: 0, behavior: 'smooth'}); }
+    function finalizarEdicion() { const p = prestamos.find(x => x.id === editandoID), monN = parseFloat(document.getElementById('monto').value); capitalTotal += (p.montoOriginal - monN); p.nombre = document.getElementById('nombre').value; p.celular = document.getElementById('celular').value.replace(/\D/g, ''); p.montoOriginal = monN; p.porcentajeOriginal = parseFloat(document.getElementById('porcentaje').value) || 0; p.modalidad = document.getElementById('modalidad').value; p.numSemanasOriginales = parseInt(document.getElementById('semanas').value) || 2; p.fechaInicio = document.getElementById('fechaInicio').value; const nT = p.montoOriginal + (p.montoOriginal * (p.porcentajeOriginal / 100)), nC = (p.modalidad === 'quincenal') ? 2 : p.numSemanasOriginales; p.totalCobrar = nT; p.valorCuotaOriginal = nT / nC; p.pagos = Array.from({length: nC}, () => ({ tipo: 'normal', estado: 0, valor: nT / nC })); editandoID = null; document.getElementById('btnRegistrar').innerText = "Registrar"; actualizarUI(); }
+    function agregarMulta(pId) { if (prompt("Clave multa ($5):") === CONTRASENA_ADMIN) { const p = prestamos.find(x => x.id === pId); p.pagos.push({ tipo: 'extra', estado: 0, valor: 5 }); p.totalCobrar += 5; actualizarUI(); } }
+    function menuEliminar(id) { const opc = prompt("1. Borrar Última Multa\n2. Borrar Préstamo Completo"); if (opc === "1" && prompt("Clave:") === CONTRASENA_ADMIN) { const p = prestamos.find(x => x.id === id); const idx = [...p.pagos].reverse().findIndex(pag => pag.tipo === 'extra'); if (idx !== -1) { const rIdx = p.pagos.length - 1 - idx; if (p.pagos[rIdx].estado === 1) capitalTotal -= 5; p.totalCobrar -= 5; p.pagos.splice(rIdx, 1); actualizarUI(); } } else if (opc === "2" && prompt("Clave:") === CONTRASENA_ADMIN) { const p = prestamos.find(x => x.id === id); capitalTotal += p.montoOriginal; prestamos = prestamos.filter(x => x.id !== id); actualizarUI(); } }
+    function actualizarUI() { document.getElementById('capitalGlobal').value = capitalTotal.toFixed(2); prestamos.sort((a, b) => new Date(a.fechaInicio + "T00:00:00") - new Date(b.fechaInicio + "T00:00:00")); renderizarTabla(); calcularGanancias(); generarNotificaciones(); if(!editandoID) ["nombre", "celular", "monto", "porcentaje", "semanas", "fechaInicio"].forEach(id => { const el = document.getElementById(id); if(el) el.value = ""; }); }
+    async function guardarEnNube() { try { await fetch(WEB_APP_URL, { method: "POST", mode: "no-cors", body: JSON.stringify({ capital: capitalTotal, prestamos: prestamos }) }); mostrarToast("✅ Guardado en la nube."); } catch (e) { mostrarToast("❌ Error al guardar."); } }
+    async function cargarDeNube(silencioso = false) { try { const response = await fetch(WEB_APP_URL); const data = await response.json(); if (data) { prestamos = data.prestamos || []; capitalTotal = parseFloat(data.capital) || 0; actualizarUI(); if(!silencioso) mostrarToast("✅ Sincronizado."); } } catch (e) { if(!silencioso) mostrarToast("❌ Error al cargar."); } }
 
     window.onload = () => cargarDeNube(true);
 </script>
