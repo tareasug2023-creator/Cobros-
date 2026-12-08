@@ -563,7 +563,12 @@
         };
         reader.readAsText(file);
     }
-// ... existing code ... -->
+
+    function renderizarTabla() {
+        const tbody = document.getElementById('cuerpoTabla');
+        const query = document.getElementById('busqueda').value.toLowerCase();
+        tbody.innerHTML = ""; let uMes = "";
+        
         prestamos.forEach(p => {
             if (query && !p.nombre.toLowerCase().includes(query)) return;
             const estadoP = obtenerEstadoPrestamo(p);
